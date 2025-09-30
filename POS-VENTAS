@@ -1,0 +1,190 @@
+pos-ventas/
+│── package.json
+│── main.js
+│── index.html
+│── renderer.js
+│── preload.js
+│── styles.css
+│── README.md
+│
+├── src/
+│   ├── db.js
+│   ├── excel.js
+│   └── data.json
+│
+└── .github/
+    └── workflows/
+        └── build.yml
+{
+  "name": "pos-ventas",
+  "version": "1.0.0",
+  "description": "Sistema POS de ventas con Excel (importar/exportar)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder"
+  },
+  "build": {
+    "appId": "com.tunegocio.pos",
+    "productName": "POS Ventas",
+    "win": {
+      "target": "nsis"
+    }
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0",
+    "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  }
+}
+const { app, BrowserWindow } = require("electron");
+const path = require("path");
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js")
+    }
+  });
+
+  win.loadFile("index.html");
+}
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+const { contextBridge } = require("electron");
+
+contextBridge.exposeInMainWorld("api", {
+  hello: () => "POS listo 🚀"
+});
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>POS Ventas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>💻 Sistema POS Ventas</h1>
+  <nav>
+    <button onclick="show('usuarios')">Usuarios</button>
+    <button onclick="show('inventario')">Inventario</button>
+    <button onclick="show('categorias')">Categorías</button>
+    <button onclick="show('productos')">Productos</button>
+    <button onclick="show('ventas')">Ventas</button>
+    <button onclick="show('facturas')">Facturas</button>
+  </nav>
+
+  <section id="content"></section>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
+function show(tab) {
+  document.getElementById("content").innerHTML = `<h2>${tab.toUpperCase()}</h2>`;
+}
+body {
+  font-family: Arial, sans-serif;
+  margin: 20px;
+  background: #f7f7f7;
+}
+h1 {
+  color: #333;
+}
+nav button {
+  margin: 5px;
+  padding: 10px 15px;
+  border: none;
+  background: #0078d7;
+  color: white;
+  border-radius: 5px;
+  cursor: pointer;
+}
+nav button:hover {
+  background: #005a9e;
+}
+const fs = require("fs");
+const path = require("path");
+
+const file = path.join(__dirname, "data.json");
+
+function load() {
+  if (!fs.existsSync(file)) return {};
+  return JSON.parse(fs.readFileSync(file));
+}
+
+function save(data) {
+  fs.writeFileSync(file, JSON.stringify(data, null, 2));
+}
+
+module.exports = { load, save };
+const XLSX = require("xlsx");
+const path = require("path");
+
+function exportToExcel(data, filename = "inventario.xlsx") {
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inventario");
+  XLSX.writeFile(wb, path.join(__dirname, filename));
+}
+
+function importFromExcel(filePath) {
+  const wb = XLSX.readFile(filePath);
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  return XLSX.utils.sheet_to_json(ws);
+}
+
+module.exports = { exportToExcel, importFromExcel };
+{
+  "usuarios": [],
+  "productos": [],
+  "ventas": [],
+  "categorias": []
+}
+name: Build
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Instalar Node
+        uses: actions/setup-node@v3
+        with:
+          node-version: 18
+      - run: npm install
+      - run: npm run build
+      - name: Subir instalador
+        uses: softprops/action-gh-release@v1
+        with:
+          files: dist/*.exe
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+# 💻 POS Ventas
+
+Sistema de Punto de Ventas con Electron + Excel.
+
+## 🚀 Cómo usar
+1. Sube este proyecto a tu repositorio de GitHub.
+2. Crea un **tag de versión** (ejemplo: `v1.0.0`).
+3. Ve a la pestaña **Actions** en GitHub, espera a que termine.
+4. Descarga el instalador `.exe` desde la sección **Releases**.
